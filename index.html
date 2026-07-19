@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIFAR-100 Image Classification with CNNs</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-subtle: #1f6feb22;
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #0d1117 0%, #1a1e2e 50%, #161b22 100%);
+    padding: 80px 24px 60px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 30% 50%, rgba(88,166,255,0.06) 0%, transparent 50%),
+                radial-gradient(circle at 70% 50%, rgba(188,140,255,0.04) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .hero h1 {
+    font-size: 3rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    color: var(--text-muted);
+    font-size: 1.15rem;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .badges {
+    margin-top: 24px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .badge.acc { border-color: #3fb95055; color: var(--green); }
+  .badge.data { border-color: #58a6ff44; color: var(--accent); }
+  .badge.tech { border-color: #bc8cff44; color: var(--purple); }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  section {
+    padding: 56px 0;
+  }
+
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+  }
+  h2 .num {
+    color: var(--accent);
+    font-weight: 800;
+    margin-right: 8px;
+  }
+  .section-sub {
+    color: var(--text-muted);
+    margin-bottom: 32px;
+    font-size: 0.95rem;
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--text);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-align: center;
+  }
+  .stat-card .value {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+  .stat-card .label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  .stat-card.green .value { color: var(--green); }
+  .stat-card.blue .value { color: var(--accent); }
+  .stat-card.orange .value { color: var(--orange); }
+  .stat-card.red .value { color: var(--red); }
+  .stat-card.purple .value { color: var(--purple); }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin: 16px 0;
+  }
+  th, td {
+    padding: 12px 18px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: #1c2129;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1c212944; }
+
+  .highlight { color: var(--green); font-weight: 700; }
+  .dim { color: var(--text-muted); }
+
+  .img-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin: 20px 0;
+  }
+  .img-container img {
+    width: 100%;
+    display: block;
+  }
+  .img-caption {
+    padding: 12px 20px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    font-style: italic;
+  }
+
+  .arch-block {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+  .arch-layer {
+    flex: 1;
+    min-width: 180px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    position: relative;
+  }
+  .arch-layer::after {
+    content: '→';
+    position: absolute;
+    right: -18px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 1.2rem;
+  }
+  .arch-layer:last-child::after { display: none; }
+  .arch-layer .layer-name {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .arch-layer .layer-detail {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  code {
+    background: #1c2129;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    color: var(--accent);
+  }
+
+  ul {
+    padding-left: 20px;
+    margin: 8px 0;
+  }
+  li {
+    margin: 4px 0;
+    color: var(--text-muted);
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 48px 0;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-right: 6px;
+  }
+  .tag.best { background: #3fb95022; color: var(--green); }
+  .tag.robust { background: #d2992222; color: var(--orange); }
+  .tag.transfer { background: #bc8cff22; color: var(--purple); }
+
+  .key-finding {
+    padding: 16px 20px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-subtle);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    margin: 16px 0;
+    font-size: 0.95rem;
+  }
+
+  footer {
+    text-align: center;
+    padding: 40px 24px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 768px) {
+    .hero h1 { font-size: 2rem; }
+    .hero { padding: 48px 20px 40px; }
+    .card { padding: 20px; }
+    .card-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+
+<div style="position: fixed; bottom: 20px; right: 20px; background: #ffffff; border: 1px solid #e1e4e8; border-radius: 8px; padding: 12px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; z-index: 1000; max-width: 280px; line-height: 1.4;">
+  <div style="color: #586069; margin-bottom: 2px;">Connect with</div>
+  <div style="font-weight: bold; color: #24292e; margin-bottom: 5px;">Kushal Ghosh</div>
+  <div style="display: flex; gap: 8px; font-weight: 500;">
+      <a href="mailto:gkushalg01@gmail.com" style="color: #0366d6; text-decoration: none;">Email</a> • 
+      <a href="https://github.com/gkushalg01" target="_blank" style="color: #0366d6; text-decoration: none;">GitHub</a> • 
+      <a href="https://linkedin.com/in/kushal-ghosh" target="_blank" style="color: #0366d6; text-decoration: none;">LinkedIn</a>
+  </div>
+</div>
+
+<div class="hero">
+  <h1>CIFAR-100 Image Classification</h1>
+  <p>Exploring CNN architectures, noise robustness, and transfer learning on 100-class image recognition</p>
+  <div class="badges">
+    <span class="badge acc">🎯 69.1% Top-1 Accuracy</span>
+    <span class="badge data">🖼️ 60,000 Images · 100 Classes</span>
+    <span class="badge tech">🧠 PyTorch · CNN · VGG-16</span>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- Overview -->
+<section>
+  <h2><span class="num">01</span>Project Overview</h2>
+  <p class="section-sub">Building and evaluating convolutional neural networks for fine-grained image classification</p>
+
+  <div class="card">
+    <p>This project investigates CNN-based approaches for classifying images from CIFAR-100 — a challenging benchmark with 100 fine-grained categories and only 500 training images per class. We explore models trained from scratch, evaluate robustness to Gaussian noise, implement noise-augmented training for improved resilience, and compare against VGG-16 transfer learning.</p>
+  </div>
+
+  <div class="card-grid">
+    <div class="stat-card green">
+      <div class="value">69.1%</div>
+      <div class="label">Best Clean Test Accuracy (CNN)</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="value">47.3%</div>
+      <div class="label">Best Noisy Accuracy (Noise-Aug)</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="value">63.3%</div>
+      <div class="label">VGG-16 Transfer Learning</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="value">~2.4M</div>
+      <div class="label">CNN Parameters</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- Dataset -->
+<section>
+  <h2><span class="num">02</span>Dataset &amp; Preprocessing</h2>
+  <p class="section-sub">CIFAR-100: 60,000 32×32 color images across 100 classes</p>
+
+  <div class="card-grid">
+    <div class="card">
+      <h3>Data Split</h3>
+      <ul>
+        <li><strong style="color:var(--text)">Training:</strong> 45,000 images</li>
+        <li><strong style="color:var(--text)">Validation:</strong> 5,000 images</li>
+        <li><strong style="color:var(--text)">Test:</strong> 10,000 images</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Augmentation &amp; Normalization</h3>
+      <ul>
+        <li>Channel-wise normalization (μ, σ per channel)</li>
+        <li>RandomCrop(32, padding=4)</li>
+        <li>RandomHorizontalFlip</li>
+        <li>Batch size: 128</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- A1: CNN from Scratch -->
+<section>
+  <h2><span class="num">03</span>CNN from Scratch</h2>
+  <p class="section-sub">A moderate-depth CNN with progressive regularization</p>
+
+  <div class="arch-block">
+    <div class="arch-layer">
+      <div class="layer-name">Block 1</div>
+      <div class="layer-detail">Conv(3→64) · BN · ReLU<br>Conv(64→64) · BN · ReLU<br>MaxPool · Dropout(0.2)</div>
+    </div>
+    <div class="arch-layer">
+      <div class="layer-name">Block 2</div>
+      <div class="layer-detail">Conv(64→128) · BN · ReLU<br>Conv(128→128) · BN · ReLU<br>MaxPool · Dropout(0.3)</div>
+    </div>
+    <div class="arch-layer">
+      <div class="layer-name">Block 3</div>
+      <div class="layer-detail">Conv(128→256) · BN · ReLU<br>Conv(256→256) · BN · ReLU<br>MaxPool · Dropout(0.4)</div>
+    </div>
+    <div class="arch-layer">
+      <div class="layer-name">Classifier</div>
+      <div class="layer-detail">AdaptiveAvgPool(1,1)<br>FC(256→512) · ReLU<br>Dropout(0.5) · FC(512→100)</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Training Configuration</h3>
+    <ul>
+      <li><strong style="color:var(--text)">Optimizer:</strong> Adam (lr=1e-3, weight_decay=5e-4)</li>
+      <li><strong style="color:var(--text)">Scheduler:</strong> CosineAnnealingLR (T_max=100)</li>
+      <li><strong style="color:var(--text)">Loss:</strong> CrossEntropyLoss</li>
+      <li><strong style="color:var(--text)">Epochs:</strong> 100</li>
+      <li><strong style="color:var(--text)">Init:</strong> Kaiming He (fan_out, ReLU)</li>
+    </ul>
+  </div>
+
+  <div class="card-grid">
+    <div class="stat-card green">
+      <div class="value">79.5%</div>
+      <div class="label">Training Accuracy</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="value">69.0%</div>
+      <div class="label">Validation Accuracy</div>
+    </div>
+    <div class="stat-card green">
+      <div class="value">69.1%</div>
+      <div class="label">Test Accuracy</div>
+    </div>
+  </div>
+
+  <div class="img-container">
+    <img src="images/a1__cnn_from_scratch__training_curves.png" alt="A1 Training Curves">
+    <div class="img-caption">Training and validation loss/accuracy curves over 100 epochs. Cosine annealing provides smooth convergence with a ~10% train-val gap indicating moderate overfitting.</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- A2 & A3: Noise Robustness -->
+<section>
+  <h2><span class="num">04</span>Noise Robustness</h2>
+  <p class="section-sub">Evaluating and improving resilience to Gaussian noise (σ²=0.05)</p>
+
+  <div class="img-container">
+    <img src="images/a2_clean_vs_noisy.png" alt="Clean vs Noisy Images">
+    <div class="img-caption">Visual comparison of clean CIFAR-100 images and their noisy counterparts with additive Gaussian noise (σ²=0.05). The noise severely corrupts the low-resolution 32×32 images.</div>
+  </div>
+
+  <div class="card">
+    <h3>Noise Model</h3>
+    <p>Additive zero-mean Gaussian noise: <code>x_noisy = clamp(x + ε, 0, 1)</code> where <code>ε ~ N(0, 0.05)</code></p>
+  </div>
+
+  <h3>Standard CNN under Noise</h3>
+  <table>
+    <tr><th>Condition</th><th>Accuracy</th><th>Drop</th></tr>
+    <tr><td>Clean Test</td><td class="highlight">69.1%</td><td class="dim">—</td></tr>
+    <tr><td>Noisy Test</td><td style="color:var(--red);font-weight:700">1.2%</td><td style="color:var(--red)">−67.8%</td></tr>
+  </table>
+
+  <div class="key-finding">
+    <strong>Finding:</strong> The model trained exclusively on clean data collapses to near-random performance under noise — features learned are not noise-invariant.
+  </div>
+
+  <h3>Noise-Augmented Training</h3>
+  <p style="color:var(--text-muted);margin:8px 0">During training, 30% of samples are corrupted with the same Gaussian noise. The model learns noise-invariant features while preserving clean accuracy.</p>
+
+  <table>
+    <tr><th>Condition</th><th>Standard CNN</th><th>Noise-Augmented CNN</th></tr>
+    <tr><td>Clean Test</td><td>69.1%</td><td>64.9%</td></tr>
+    <tr><td>Noisy Test</td><td style="color:var(--red)">1.2%</td><td class="highlight">47.3%</td></tr>
+    <tr><td>Accuracy Drop</td><td style="color:var(--red)">67.8%</td><td style="color:var(--orange)">17.6%</td></tr>
+  </table>
+
+  <div class="img-container">
+    <img src="images/a3__noise_augmented_cnn__training_curves.png" alt="A3 Training Curves">
+    <div class="img-caption">Noise-augmented CNN training curves. The train-val gap is narrower than the clean-only model, showing better generalization due to the regularization effect of noise injection.</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- A4/A5: Transfer Learning -->
+<section>
+  <h2><span class="num">05</span>Transfer Learning with VGG-16</h2>
+  <p class="section-sub">Leveraging ImageNet-pretrained features for CIFAR-100</p>
+
+  <div class="card">
+    <h3>Approach</h3>
+    <ul>
+      <li>Load pretrained VGG-16 (ImageNet weights)</li>
+      <li>Resize CIFAR-100 images: 32×32 → 224×224</li>
+      <li>Freeze all convolutional layers (feature extractor)</li>
+      <li>Extract 512-d features via AdaptiveAvgPool</li>
+      <li>Train lightweight MLP classifier: FC(512→256) → ReLU → Dropout(0.5) → FC(256→100)</li>
+    </ul>
+  </div>
+
+  <div class="card-grid">
+    <div class="stat-card purple">
+      <div class="value">63.3%</div>
+      <div class="label">Clean Test Accuracy</div>
+    </div>
+    <div class="stat-card red">
+      <div class="value">1.5%</div>
+      <div class="label">Noisy Test Accuracy</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="value">~157K</div>
+      <div class="label">Trainable MLP Parameters</div>
+    </div>
+  </div>
+
+  <div class="key-finding">
+    <strong>Observation:</strong> VGG-16 transfer learning achieves competitive accuracy (63.3%) with only 157K trainable parameters, but is equally vulnerable to noise (1.5% noisy accuracy), suggesting ImageNet features are not inherently noise-robust.
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- A6: Comparison -->
+<section>
+  <h2><span class="num">06</span>Comprehensive Comparison</h2>
+  <p class="section-sub">All experiments side-by-side</p>
+
+  <table>
+    <tr><th>Model</th><th>Clean Acc</th><th>Noisy Acc</th><th>Drop</th><th>Params</th></tr>
+    <tr>
+      <td><span class="tag best">best</span>CNN (scratch)</td>
+      <td class="highlight">69.1%</td><td style="color:var(--red)">1.2%</td><td>67.8%</td><td>~2.4M</td>
+    </tr>
+    <tr>
+      <td><span class="tag robust">robust</span>CNN (noise-aug)</td>
+      <td>64.9%</td><td class="highlight">47.3%</td><td style="color:var(--green)">17.6%</td><td>~2.4M</td>
+    </tr>
+    <tr>
+      <td><span class="tag transfer">transfer</span>VGG-16 + MLP</td>
+      <td>63.3%</td><td style="color:var(--red)">1.5%</td><td>61.8%</td><td>138M + 157K</td>
+    </tr>
+  </table>
+
+  <div class="img-container">
+    <img src="images/a6_comparison.png" alt="Comprehensive Comparison">
+    <div class="img-caption">Clean vs noisy test accuracy and robustness comparison across all models. Noise-augmented training dramatically reduces accuracy drop under noise.</div>
+  </div>
+
+  <div class="card">
+    <h3>Key Takeaways</h3>
+    <ul>
+      <li><strong style="color:var(--green)">Best clean accuracy:</strong> CNN from scratch (69.1%) — small and effective</li>
+      <li><strong style="color:var(--orange)">Best robustness:</strong> Noise-augmented CNN — smallest accuracy drop (17.6%) with competitive clean performance</li>
+      <li><strong style="color:var(--purple)">Transfer learning:</strong> VGG-16 provides strong results with minimal training, but offers no noise robustness</li>
+      <li><strong style="color:var(--accent)">Most efficient:</strong> CNN from scratch — 2.4M params vs 138M+ for VGG</li>
+    </ul>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<h2><span class="num">07</span>Model Output Comparison</h2>
+<div class="img-container">
+  <img src="images/cifar100_model_comparison.png" alt="Comprehensive Comparison Of Output">
+  <div class="img-caption">Clean vs noisy test output across all models.</div>
+</div>
+
+</div>
+
+<footer>
+  Built with PyTorch · CIFAR-100 Dataset · <a href="https://www.cs.toronto.edu/~kriz/cifar.html">Dataset Source</a>
+</footer>
+
+</body>
+</html>
